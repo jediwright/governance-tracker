@@ -11,6 +11,9 @@ import {
 
 const app = express();
 const PORT = 3001;
+// This machine only. The server spends the API key it is started with, so it
+// should not accept connections from the network.
+const HOST = '127.0.0.1';
 
 app.use(cors({ origin: ['http://localhost:5173', 'http://localhost:5174'] }));
 app.use(express.json({ limit: MAX_BODY_BYTES }));
@@ -53,6 +56,6 @@ app.use((err, req, res, next) => {
   return res.status(500).json(errorBody('server_error', 'Something went wrong on the server.'));
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   console.log(`Anthropic proxy running on http://localhost:${PORT}`);
 });

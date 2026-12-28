@@ -78,7 +78,7 @@ You need Node.js and an Anthropic API key.
 cd gwt-app
 npm install
 
-# terminal 1: the API proxy, on http://localhost:3001
+# terminal 1: the API proxy, on http://localhost:3001 (this machine only)
 ANTHROPIC_API_KEY=your-key npm run proxy
 
 # terminal 2: the app
