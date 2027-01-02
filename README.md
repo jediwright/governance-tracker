@@ -128,7 +128,7 @@ The endpoint is public. It accepts signals only, caps each at 4,000 characters a
 - **The card leaves some closing clauses without a stated weight.** The app may under-weight those. I saw it on O5.1(b) under the last card; this card now states that weight.
 - **Some of the card's rules cannot run in the app.** These are the absence rules, the aggregation of un-pre-registered observations, the pattern rule for data-center orders, and the one-quarter bridge for laws taking effect. Each needs a search, a source check or the Q4 record.
 - **The card does not say which country group a company's act belongs to.** The app uses the country where the company is based, and applies the group caps to governments only.
-- **Long boards can be cut off.** A run with many signals in every domain may exceed the reply limit, and the app will ask you to shorten them.
+- **Long boards can be cut off.** About 10 signals across all five domains is a comfortable size. That figure is an estimate from short test runs, not a tested maximum. A much longer board may exceed the reply limit, and the app will ask you to shorten it. Each box holds up to 4,000 characters.
 - **Assessments are drafted with an AI model made by Anthropic,** a company that appears in the evidence. The published assessments say how that conflict is handled.
 
 ## Roadmap

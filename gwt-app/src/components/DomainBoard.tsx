@@ -245,6 +245,15 @@ export function DomainBoard({ accessCtx }: Props) {
         <h2 className="text-sm font-semibold text-[#081225] tracking-wide uppercase font-serif">
           Five Domain Signal Board
         </h2>
+        <div className="text-xs text-gray-600 leading-relaxed p-3 bg-gray-50 border border-gray-200 rounded-lg">
+          <p className="font-semibold text-gray-700 mb-1">Before you enter signals</p>
+          <ul className="list-disc pl-4 space-y-0.5">
+            <li>Write one event per sentence: who acted, what they did, where, and the date. Only events dated {CARD.window.label} carry weight.</li>
+            <li>Keep it short. About 10 signals across all five boxes is a comfortable size. A much longer board may be cut off, and the app will ask you to shorten it. Each box holds up to 4,000 characters.</li>
+            <li>A new status needs dated signals in at least three domains.</li>
+            <li>The app scores what you enter. It doesn't search for evidence or check that a signal is true, and the same signals can read slightly differently from run to run.</li>
+          </ul>
+        </div>
         {writable && (
           <button
             onClick={handleSubmitAll}
