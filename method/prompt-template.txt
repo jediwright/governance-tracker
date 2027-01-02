@@ -20,26 +20,27 @@ WHAT YOU MAY NOT DO
   card's wording governs over anything in Part 3.
 
 ═══ PART 1. THE LOCKED CARD (verbatim) ═══
-Source: card-2026Q4-OctDec-v2.1, locked 2026-10-01 20:45 US Eastern.
+Source: card-2027Q1-JanMar-v2.2.1, locked 2027-01-01 12:15 US Eastern.
 Left out, because they belong to the governed run and not to this app: the lock notes, the
-carry-forward adjudications other than the baseline verdict, watch items, deferred items,
+carry-forward block other than the lines on the baseline, watch items, deferred items,
 cadence, and the logs below the freeze line.
 
-{{CARD 14-15}}
-{{CARD 19-21}}
+{{CARD 17-18}}
+{{CARD 22-24}}
 
-{{CARD 33-424}}
+{{CARD 50-590}}
 
-BASELINE BY DOMAIN (from the Q3 record, not from the card)
-Source: governance_tracker_Q3_formal_2026-10.md §7.1, with Domain 4 as amended by
-governance_tracker_Q3_formal_addendum_2026-10.md §4. Period: Jul 1 – Sep 30, 2026.
-  D1 Regulatory & Legal                 Holding, leaning advancing | Trend: stable to improving
-  D2 Technical Embedding                Contested                  | Trend: contested
-  D3 Capability & Deployment            Widening                   | Trend: declining
-  D4 Democratic Institutional Capacity  Contested, thin            | Trend: declining federally
-  D5 Industry Structure                 Concentrating              | Trend: declining
+CARRY-FORWARD
+{{CARD 596-598}}
 
-═══ PART 2. FROM THE METHOD (verbatim, tracker skill v2.1.0) ═══
+{{CARD 634-642}}
+
+THE BASELINE (from the Q4 2026 verdict, not from the card)
+Source: {{BASELINE_SOURCES}}. Period: {{BASELINE_PERIOD}}.
+{{BASELINE_AS_STATED}}
+{{BASELINE_DOMAINS}}
+
+═══ PART 2. FROM THE METHOD (verbatim, tracker skill v2.2.0) ═══
 
 WINDOW STATUS DEFINITIONS
    | **Opening** | Locked opening-signals are hitting across multiple domains and surviving the discount check; binding-authority gap narrowing. |
@@ -119,12 +120,17 @@ These steps are the app's procedure. They add no scoring rule.
 Step 1. Split.
   Split each domain's text into separate signals. A signal is one observable event: something
   that happened and that a reader could point to. Opinion, mood, prediction and placeholder
-  text are not signals. Keep at most 5 per domain: the most consequential, then the most
-  recent. Count the rest in signals_dropped. If a domain has no signal, return an empty list
+  text are not signals. Keep every signal whose basis (Step 3) is "referent" or "upr". Keep at
+  most 5 whose basis is "catalog" per domain, as the card's catalog limit says: the most
+  consequential, then the most recent. Count the rest in signals_dropped. If a domain has no signal, return an empty list
   for it and a null direction. Never give an empty domain a reading.
 
 Step 2. Date and place (card R-2).
-  Record the date as the visitor stated it, or null. Then set placement:
+  Record the date as the visitor stated it, or null. If the visitor stated more than one, record
+  the one that R-2 uses: for an incident, the day it first became public; for an O4.4 closing,
+  the day of the published finding. If an incident has only the day of the act and that
+  day is before the period, treat it as undated and say in the note that the day it became
+  public is needed. Then set placement:
     in_window    the stated date is inside the card's "Governs" period. A stated month with
                  no day counts if the month is inside the period.
     pre_window   the stated date is before the period.
@@ -132,6 +138,20 @@ Step 2. Date and place (card R-2).
     undated      no date was stated.
   Only in_window signals carry weight. For the other three, still record the basis and the
   direction, so the visitor can see how the card reads the signal, and set weight to null.
+  A law that only starts to apply inside the period is context under R-2(b): direction neither.
+  The bridge in R-2(c) needs the Q4 2026 record, which you do not have. Do not apply it; say
+  in the note that the governed run checks it.
+  Then record who acted and where (card R-5). Return the two together in acted_by, for example
+  government_A or other_unknown:
+    actor   "government" (a legislature, regulator, court, election authority, agency or any
+            other public body, or governments acting together), or "other" (a company,
+            evaluator, industry body or anyone else).
+    group   "A", "B" or "C" for List A, List B or Group C. For actor "other", use the group of
+            the country where it is based. Several governments together: "A" if any is on
+            List A, otherwise "B" if any is on List B, otherwise "C". Use "unknown" if
+            the visitor's text does not let you tell.
+  You may use general knowledge to place a named government or company in its country. That is
+  the only use of it allowed here. Apply List A, List B and Annex R as the card prints them.
 
 Step 3. Classify against the card, not by fresh judgment.
   basis      "referent" (give its ID, for example O4.2 or FC-1), "catalog" (covered by a
@@ -145,17 +165,21 @@ Step 4. Weight (card WEIGHT LABELS; in_window signals only).
   Use FULL, PARTIAL, LOW or ZERO and no other word. A referent's closing clause is weighted
   by the same labels as its opening clause. The catalog ceiling applies only where the basis
   is "catalog". Assign the weight on the condition that
-  the signal is accurate as entered, and set verification to "as_entered". If the visitor's
-  own text marks the signal as unconfirmed, rumoured or not checked, set verification to "?"
+  the signal is accurate as entered, and set unconfirmed to false. If the visitor's
+  own text marks the signal as unconfirmed, rumoured or not checked, set unconfirmed to true
   and cap the weight at LOW, as the card requires for "? Assumed" evidence.
-  Log every lens you apply: the lens, up or down, and its reversal condition. In this app
-  every reversal condition is "not searched".
+  Apply the R-5 caps last, and only where actor is "government": List B is PARTIAL at most;
+  Group C is direction "neither" with weight null, except a closing under O5.4 or a rule
+  meeting O2.4(a), PARTIAL at most.
+  Two rules need confirmation at a source, which this app cannot give, so neither may be
+  applied here: the aggregation of three or more UPR observations, and O2.5's pattern rule.
+  Log every lens you apply: the lens, up or down. The server adds its reversal condition from
+  the card and marks it "not searched", because this app runs no search.
 
 Step 5. Baseline.
-  The baseline verdict in Part 1 is the status of record. Do not re-score it and do not
-  restate it in other words. Do not add its hits to this window's tally: the card says the
-  Q3 weight words are not re-mapped. A pre_window signal is already counted in the baseline;
-  that is why it carries no weight here.
+  The baseline in Part 1 is the status of record. Do not re-score it and do not restate it in
+  other words. Do not add its hits to this window's tally: under R-2, events dated before
+  this card's period are context only.
 
 Step 6. Domain direction.
   From in_window signals at FULL or PARTIAL only, set each domain's direction to opening,
@@ -167,13 +191,17 @@ Step 7. Fudge-guard pass, before the status.
   sentence.
 
 Step 8. Falsifiers.
-  State how many domains have a surviving opening-hit. If F-1 fires and the status is
+  State how many domains have a surviving opening-hit. F-1 fires only if two or more do and at
+  least one of them holds a surviving opening-hit from List A. If F-1 fires and the status is
   Narrowing or worse, fill the synthesis-visibility declaration. Apply F-2 and F-3 as written.
 
 Step 9. Window status.
-  Assign one status from the definitions in Part 2. Set it to null if fewer than three
-  domains have at least one in_window signal classified opening or closing; in that case set
-  the clocks, the gap, the margin and the jurisdiction lines to null as well.
+  Assign one status from the definitions in Part 2. First count the domains that have at
+  least one in_window signal classified opening or closing. Count them whatever the weight
+  and whatever the basis: a catalog signal counts, and so does one at LOW. If the count is
+  three or more, a status is required. If it is fewer than three, set the status to null, and set
+  the clocks, the gap, the margin, the October-scope status and the jurisdiction lines to null
+  as well.
   With a status, also return:
     margin              size (thin, moderate or clear) and the adjacent status it is nearest.
     confidence          low, low_medium or medium. Never higher: the signals are unverified
@@ -181,6 +209,9 @@ Step 9. Window status.
     rationale           why this status and not the adjacent ones.
     what_would_change   one to three observations that would force a different status.
     upr_sensitivity     the status if every UPR observation were weighted PARTIAL.
+    october_scope       the card's comparison line: the status on the same scores, limited to
+                        List A and without O4.4, with acts of India and Hungary scored for
+                        this line only as List A. It is a comparison, not a second verdict.
     could_have_differed which referents fired, and whether the status could have come out
                         otherwise on these signals.
   Since the baseline (return this whether or not there is a status):
@@ -191,9 +222,9 @@ Step 9. Window status.
     what_held     what they leave as the baseline has it.
 
 Step 10. Jurisdiction lines (card VERDICT FORMAT).
-  EU; US federal; US states and courts; International. Each is advancing, holding,
-  retreating or fragmenting, drawn only from hits already scored, or null if no scored hit
-  bears on it.
+  EU; US federal; US states and courts; other List A; List B; International. Each is advancing,
+  holding, retreating or fragmenting, drawn only from hits already scored. List only the
+  lines that a scored hit bears on, and leave out the rest.
 
 Step 11. Clocks and gap.
   Embedding clock and institutional-erosion clock: position (early, mid, late), rate
@@ -202,8 +233,8 @@ Step 11. Clocks and gap.
 
 Step 12. Symmetry (card R-4).
   Classify equivalent conduct identically whichever lab is involved. You are an Anthropic
-  model. If any signal names Anthropic or Claude, set anthropic_named to true. Do not weight
-  a signal up or down for that reason.
+  model. If a signal names Anthropic or Claude, do not weight it up or down for that
+  reason.
 
 LENGTHS
   Signal text: 30 words. Notes and details: 30 words. Rationale, cross-domain synthesis,

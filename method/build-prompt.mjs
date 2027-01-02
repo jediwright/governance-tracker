@@ -6,7 +6,8 @@
 //
 // The card file is the locked card, byte for byte. Nothing here edits it. The
 // template pulls card lines in by number, so the prompt cannot drift from the card
-// without this script or the template changing.
+// without this script or the template changing. The baseline goes into the prompt
+// and the app from baseline.json alone, so the two cannot disagree.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -14,8 +15,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const CARD_FILE = 'card-2026Q4-OctDec-v2_1.md';
-const CARD_SHA256_PREFIX = 'e14d8007';
+const CARD_FILE = 'card-2027Q1-JanMar-v2_2_1.md';
+const CARD_SHA256_PREFIX = 'ffeab577';
+// The card's period. The app's own wording is built from these, not typed by hand.
+const WINDOW = { start: '2027-01-01', end: '2027-03-31', label: 'Jan 1 – Mar 31, 2027', quarter: 'Q1' };
 const OUT = join(here, '..', 'api', '_method.js');
 const APP_OUT = join(here, '..', 'gwt-app', 'src', 'method.generated.ts');
 
@@ -37,12 +40,36 @@ function find(prefix) {
   return line.slice(prefix.length).trim();
 }
 
+const baseline = JSON.parse(readFileSync(join(here, 'baseline.json'), 'utf8'));
+const DOMAIN_LABELS = {
+  regulatory: 'D1 Regulatory & Legal',
+  technical: 'D2 Technical Embedding',
+  capability: 'D3 Capability & Deployment',
+  democratic: 'D4 Democratic Institutional Capacity',
+  industry: 'D5 Industry Structure',
+};
+const baselineTokens = {
+  BASELINE_SOURCES: baseline.sources.join(', '),
+  BASELINE_PERIOD: baseline.period,
+  BASELINE_AS_STATED: baseline.as_stated,
+  BASELINE_DOMAINS: Object.entries(DOMAIN_LABELS)
+    .map(([id, label]) => `  ${label}: ${baseline.domains[id].status} | Trend: ${baseline.domains[id].trend.toLowerCase()}`)
+    .join('\n'),
+};
+
 const template = readFileSync(join(here, 'prompt-template.txt'), 'utf8').replace(/\n$/, '').split('\n');
 const promptLines = [];
 const cardLinesUsed = [];
 for (const line of template) {
   const m = line.match(/^\{\{CARD (\d+)-(\d+)\}\}$/);
-  if (!m) { promptLines.push(line); continue; }
+  if (!m) {
+    const filled = line.replace(/\{\{(BASELINE_[A-Z_]+)\}\}/g, (_, name) => {
+      if (!(name in baselineTokens)) throw new Error(`Unknown template token ${name}.`);
+      return baselineTokens[name];
+    });
+    promptLines.push(...filled.split('\n'));
+    continue;
+  }
   const from = Number(m[1]);
   const to = Number(m[2]);
   promptLines.push(...cardLines(from, to));
@@ -50,43 +77,14 @@ for (const line of template) {
 }
 const systemPrompt = promptLines.join('\n');
 
-// The baseline sentence, word for word from the card's carry-forward block.
-const start = card.findIndex(l => l.trimStart().startsWith('Baseline verdict (calendar Q3 2026, as amended):'));
-if (start === -1) throw new Error('Baseline verdict paragraph not found in the card.');
-const paragraph = [];
-for (let i = start; i < card.length; i++) {
-  paragraph.push(card[i].trim());
-  if (card[i].includes('This card does not re-score it.')) break;
-}
-const asStated = paragraph.join(' ');
-
-const baselineFile = JSON.parse(readFileSync(join(here, 'baseline.json'), 'utf8'));
-// The prompt's BASELINE BY DOMAIN block and baseline.json must say the same thing.
-for (const [id, d] of Object.entries(baselineFile.domains)) {
-  const hit = promptLines.some(l => /^ {2}D[1-5] /.test(l)
-    && l.includes(d.status)
-    && l.toLowerCase().includes(`trend: ${d.trend.toLowerCase()}`));
-  if (!hit) throw new Error(`baseline.json and the prompt template disagree on the ${id} baseline.`);
-}
-const baseline = {
-  status: baselineFile.status,
-  margin: baselineFile.margin,
-  confidence: baselineFile.confidence,
-  period: baselineFile.period,
-  as_stated: asStated,
-  caveat: baselineFile.caveat,
-  sources: baselineFile.sources,
-  domains: baselineFile.domains,
-};
-
 const card_ = {
   id: find('Card ID:'),
   file: CARD_FILE,
   sha256_prefix: CARD_SHA256_PREFIX,
-  window: { start: '2026-10-01', end: '2026-12-31' },
+  window: WINDOW,
   lines_used: cardLinesUsed,
 };
-if (!find('Governs:').startsWith('Oct 1 – Dec 31, 2026')) throw new Error('The card\'s "Governs" line does not match the window in this script.');
+if (!find('Governs:').startsWith(WINDOW.label)) throw new Error('The card\'s "Governs" line does not match the window in this script.');
 
 const out = `// GENERATED FILE. Do not edit by hand.
 // Built by method/build-prompt.mjs from method/${CARD_FILE} (sha256 prefix

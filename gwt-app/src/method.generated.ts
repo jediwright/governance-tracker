@@ -1,65 +1,73 @@
 // GENERATED FILE. Do not edit by hand.
-// Built by method/build-prompt.mjs from method/card-2026Q4-OctDec-v2_1.md (sha256 prefix
-// e14d8007) and method/baseline.json.
+// Built by method/build-prompt.mjs from method/card-2027Q1-JanMar-v2_2_1.md (sha256 prefix
+// ffeab577) and method/baseline.json.
 // To change it, change those files and run: node method/build-prompt.mjs
 
 export const CARD = {
-  "id": "card-2026Q4-OctDec-v2.1",
-  "file": "card-2026Q4-OctDec-v2_1.md",
-  "sha256_prefix": "e14d8007",
+  "id": "card-2027Q1-JanMar-v2.2.1",
+  "file": "card-2027Q1-JanMar-v2_2_1.md",
+  "sha256_prefix": "ffeab577",
   "window": {
-    "start": "2026-10-01",
-    "end": "2026-12-31"
+    "start": "2027-01-01",
+    "end": "2027-03-31",
+    "label": "Jan 1 – Mar 31, 2027",
+    "quarter": "Q1"
   },
   "lines_used": [
     [
-      14,
-      15
+      17,
+      18
     ],
     [
-      19,
-      21
+      22,
+      24
     ],
     [
-      33,
-      424
+      50,
+      590
+    ],
+    [
+      596,
+      598
+    ],
+    [
+      634,
+      642
     ]
   ]
 } as const;
 
 export const BASELINE = {
-  "status": "Narrowing",
-  "margin": {
-    "size": "thin",
-    "nearest": "Holding"
-  },
-  "confidence": "low_medium",
-  "period": "Jul 1 – Sep 30, 2026",
-  "as_stated": "Baseline verdict (calendar Q3 2026, as amended): NARROWING — thin, at the Holding boundary; F-1 override SV-1 stands; recall-limited (scoped); confidence low–medium. Domain 4 amended: the D.C. Circuit ruling is a closing-hit at low weight, FC-3 letter-hit retained (addendum §3). Not fully human-reviewed. This card does not re-score it.",
-  "caveat": "Not fully human-reviewed",
+  "record": "Q4 record",
+  "status": "Holding",
+  "headline": "Holding",
+  "confidence": "medium that the status is not Narrowing; low to medium on Holding rather than Opening, which rests on judgment",
+  "period": "Oct 1 – Dec 31, 2026",
+  "recall": "complete, with stated gaps",
+  "as_stated": "Status: HOLDING. Window: October 1 to December 31, 2026. Recall designation: complete, with stated gaps. Confidence. Medium that the status is not Narrowing. Low to medium on Holding rather than Opening, which rests on judgment. The move to Holding is one step, and not a clean comparison.",
+  "caveat": "Search complete, with stated gaps. Not yet read by anyone who did not work on it",
   "sources": [
-    "governance_tracker_Q3_formal_2026-10.md",
-    "governance_tracker_Q3_formal_addendum_2026-10.md"
+    "governance_tracker_Q4_2026_verdict_2027-01-01.md"
   ],
   "domains": {
     "regulatory": {
-      "status": "Holding, leaning advancing",
-      "trend": "Stable to improving"
+      "status": "Advancing",
+      "trend": "Improving"
     },
     "technical": {
-      "status": "Contested",
-      "trend": "Contested"
+      "status": "Opening on the card's tests; dependency not measured",
+      "trend": "Improving on controls"
     },
     "capability": {
       "status": "Widening",
       "trend": "Declining"
     },
     "democratic": {
-      "status": "Contested, thin",
-      "trend": "Declining federally"
+      "status": "Holding",
+      "trend": "Stable"
     },
     "industry": {
-      "status": "Concentrating",
+      "status": "Away from accountability, on thin evidence",
       "trend": "Declining"
     }
   }
