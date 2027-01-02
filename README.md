@@ -6,7 +6,7 @@ A local-first web app for assessing whether the window for binding democratic AI
 > It scores the signals you enter against the locked January–March 2027 card and can return any of the five statuses. It opens on the Q4 2026 result and reads new signals as movement from there. It does not search for evidence or verify what is entered, so a reading from the app is not the tracker's assessment of record.
 >
 > **Latest assessment of record:** Q4 2026 (October 1 to December 31). Status: **Holding.**
-> Confidence is medium that the status is not Narrowing, and low to medium on Holding rather than Opening, which rests on judgment. The move from Q3 is one step and not a clean comparison, because the Q4 card added new tests. The search was complete, with stated gaps.
+> Confidence is medium that the status is not Narrowing, and low to medium on Holding rather than Opening, which rests on judgment. The move from Q3 is one step and not a clean comparison, because the Q4 card added new tests. The search was complete, with stated gaps. The verdict has not yet been read by anyone who did not work on it.
 >
 > **Previous quarter:** Q3 2026, Narrowing, by a thin margin. Write-up: [The AI Governance Window in Q3 2026](https://www.systemsofthought.com/ai-governance-window-q3-2026/) · About the window: [The AI Governance Window](https://www.systemsofthought.com/governance/)
 

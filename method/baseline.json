@@ -6,7 +6,7 @@
   "period": "Oct 1 – Dec 31, 2026",
   "recall": "complete, with stated gaps",
   "as_stated": "Status: HOLDING. Window: October 1 to December 31, 2026. Recall designation: complete, with stated gaps. Confidence. Medium that the status is not Narrowing. Low to medium on Holding rather than Opening, which rests on judgment. The move to Holding is one step, and not a clean comparison.",
-  "caveat": "Search complete, with stated gaps",
+  "caveat": "Search complete, with stated gaps. Not yet read by anyone who did not work on it",
   "sources": [
     "governance_tracker_Q4_2026_verdict_2027-01-01.md"
   ],
