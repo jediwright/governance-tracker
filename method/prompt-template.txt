@@ -39,6 +39,7 @@ THE BASELINE (from the Q4 2026 verdict, not from the card)
 Source: {{BASELINE_SOURCES}}. Period: {{BASELINE_PERIOD}}.
 {{BASELINE_AS_STATED}}
 {{BASELINE_DOMAINS}}
+{{BASELINE_CLOCKS}}
 
 ═══ PART 2. FROM THE METHOD (verbatim, tracker skill v2.2.0) ═══
 
@@ -228,8 +229,12 @@ Step 10. Jurisdiction lines (card VERDICT FORMAT).
 
 Step 11. Clocks and gap.
   Embedding clock and institutional-erosion clock: position (early, mid, late), rate
-  (accelerating, steady, decelerating), one sentence each. Interaction: reinforcing,
-  partially offsetting or independent. Binding-authority gap: narrowing, stable or widening.
+  (accelerating, steady, decelerating), one sentence each. Start both from the baseline's
+  clock positions in Part 1. Move one only where an in_window signal at FULL or PARTIAL
+  supports it: in Domain 2 or 3 for embedding, in Domain 4 for erosion. Otherwise return the
+  baseline's position and rate. Having no signal is never a reason to move a clock.
+  Interaction: reinforcing, partially offsetting or independent; the baseline's unless a clock
+  moved. Binding-authority gap: narrowing, stable or widening.
 
 Step 12. Symmetry (card R-4).
   Classify equivalent conduct identically whichever lab is involved. You are an Anthropic

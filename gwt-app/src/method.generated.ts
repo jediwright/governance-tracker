@@ -49,6 +49,17 @@ export const BASELINE = {
   "sources": [
     "governance_tracker_Q4_2026_verdict_2027-01-01.md"
   ],
+  "clocks": {
+    "embedding": {
+      "position": "mid",
+      "rate": "accelerating"
+    },
+    "erosion": {
+      "position": "mid",
+      "rate": "steady"
+    },
+    "interaction": "partially offsetting"
+  },
   "domains": {
     "regulatory": {
       "status": "Advancing",

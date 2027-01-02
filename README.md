@@ -31,6 +31,7 @@ Each quarter I lock a card before reading any evidence. The card says in advance
 - **The card covers all geographies, in three groups.** List A is the October card's list, less India and Hungary. List B adds 55 democracies, whose government acts are capped at PARTIAL. Binding measures by other governments are listed and, with two exceptions on the card, not scored. The groups follow V-Dem's 2026 Democracy Report.
 - **Referent signals have no cap.** At most five catalog signals per domain are scored, which is the card's limit.
 - **Each result carries the card's comparison line.** It gives the status on the October 2026 scope. It is a comparison, not a second verdict.
+- **The two clocks start from the last assessment.** A clock moves only if a signal at FULL or PARTIAL supports it: in Domain 2 or 3 for embedding, in Domain 4 for institutional erosion. Otherwise the Q4 position is carried forward, and the app says so.
 - **Weights assume each signal is accurate as entered.** The app checks nothing and runs no search. Every result says so, and confidence is capped at medium.
 - **A reply that breaks the card's rules is not shown.** The server checks each reply. If one fails, it asks the model once more and says what was wrong. If the second reply also fails, the app asks you to run the synthesis again.
 - **Signals are saved in your browser only, and results are not saved at all.** A reload refills the boxes and returns the cards to the Q4 record. To remove a saved signal, empty its box and click Clear Signal.
@@ -140,6 +141,8 @@ The endpoint is public. It accepts signals only, caps each at 4,000 characters a
 5. Revisit how the prompt weights closing clauses, tested on several signals at once.
 
 ## Changelog
+
+**Fix | January 2027.** The two clocks now start from the Q4 2026 positions. Before this, a board with no Domain 4 signal could show the erosion clock at "early", although the Q4 assessment has it at "mid".
 
 **Method update | January 2027.** The app now scores against the locked January–March 2027 card (method v2.2) and opens on the Q4 2026 result. It adds the card's country groups, the List A condition on rule F-1, six jurisdiction lines, a comparison line on the October scope, and a list of measures recorded but not scored. The limit of five signals per domain now applies to catalog signals only. This README no longer gives the window a closing date.
 
