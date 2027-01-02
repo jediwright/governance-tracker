@@ -21,7 +21,7 @@ export function ExportButton() {
       const s = getDomainState(d.id);
       const baseline = BASELINE.domains[d.id];
       lines.push(`### ${d.label}`);
-      lines.push(`**Q3 record:** ${baseline.status} · trend ${baseline.trend.toLowerCase()}`);
+      lines.push(`**${BASELINE.record}:** ${baseline.status} · trend ${baseline.trend.toLowerCase()}`);
       if (synthesis) {
         const runState = synthesis.meta.domain_states[d.id];
         const direction = synthesis.assessment.domains[d.id]?.direction ?? null;

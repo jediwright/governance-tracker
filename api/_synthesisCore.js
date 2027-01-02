@@ -11,7 +11,7 @@ import { CARD, BASELINE, SYSTEM_PROMPT } from './_method.js';
 // The caller supplies signals and nothing else. The model, the system prompt,
 // the reply format, the token ceiling and the message text are all set here.
 const MODEL = 'claude-sonnet-5-5';
-const METHOD = 'AI Governance Window Tracker v2.1.0';
+const METHOD = 'AI Governance Window Tracker, method v2.2';
 const MAX_TOKENS = 4000;
 // On this model, reasoning before the answer is on unless asked otherwise, and
 // its tokens count against MAX_TOKENS: the first live run spent the whole
@@ -25,7 +25,7 @@ const MAX_BODY_BYTES = 32 * 1024;    // whole request body
 const UPSTREAM_TIMEOUT_MS = 55_000;  // shared by the first attempt and the retry
 const RETRY_MARGIN_MS = 2_000;
 
-const MAX_SIGNALS_PER_DOMAIN = 5;    // the method's scope cap
+const MAX_CATALOG_SIGNALS = 5;        // per domain: the card's limit, on catalog signals only
 const MIN_DOMAINS_FOR_STATUS = 3;    // ruling R5
 
 // Per-IP limits; a request must pass every one.
@@ -47,6 +47,8 @@ const DOMAINS = [
 // Fixed text, shown with every result. Not written by the model.
 const DISCLOSURE = 'This reading was produced by an AI model made by Anthropic, from signals as they were entered. The app did not check them and ran no search. It is not the tracker\'s assessment of record. Where a signal names Anthropic, the model is scoring its own developer.';
 
+const COVERAGE = 'The app ran no search in any country, so it cannot claim coverage of the democracies this card added (List B) or of any other government.';
+
 // ── Allowed values ───────────────────────────────────────────────────────────
 const STATUSES = ['Opening', 'Holding', 'Narrowing', 'Critical', 'Closed'];
 const WEIGHTS = ['FULL', 'PARTIAL', 'LOW', 'ZERO'];
@@ -59,7 +61,9 @@ const LENSES = ['predecessor-era', 'voluntary', 'deferred', 'contested', 'opaque
 const MOVES = ['up', 'down'];
 const MARGIN_SIZES = ['thin', 'moderate', 'clear'];
 const CONFIDENCES = ['low', 'low_medium', 'medium'];   // never "high" (ruling R10)
-const JURISDICTIONS = ['eu', 'us_federal', 'us_states_courts', 'international'];
+const JURISDICTIONS = ['eu', 'us_federal', 'us_states_courts', 'other_list_a', 'list_b', 'international'];
+const ACTORS = ['government', 'other'];
+const GROUPS = ['A', 'B', 'C'];          // card R-5
 const JURISDICTION_VALUES = ['advancing', 'holding', 'retreating', 'fragmenting'];
 const CLOCK_POSITIONS = ['early', 'mid', 'late'];
 const RATES = ['accelerating', 'steady', 'decelerating'];
@@ -213,6 +217,8 @@ const OUTPUT_SCHEMA = object({
     date: text('As the visitor stated it. Empty string if the visitor stated none. Never supply one.'),
     source: text('As the visitor stated it. Empty string if none.'),
     placement: choice(PLACEMENTS),
+    actor: choice(ACTORS, 'Who acted.'),
+    group: choice([...GROUPS, NONE], 'Card R-5: List A, List B or Group C. "none" if it cannot be told.'),
     basis: choice(BASES),
     referent: text('For example O4.2 or FC-1. Empty string unless basis is "referent".'),
     direction: choice(SIGNAL_DIRECTIONS),
@@ -224,10 +230,10 @@ const OUTPUT_SCHEMA = object({
       reversal_condition: text('The lens\'s reversal condition, from the card.'),
     })),
     note: text('30 words at most. Empty string if none.'),
-  }), 'Every signal, in domain order. At most 5 per domain. Empty if there are none.'),
+  }), 'Every signal, in domain order. At most 5 catalog signals per domain. Empty if there are none.'),
   domains: list(object({
     domain: choice(DOMAIN_IDS),
-    signals_dropped: { type: 'integer', description: 'Signals found beyond the 5 kept.' },
+    signals_dropped: { type: 'integer', description: 'Catalog signals found beyond the 5 kept.' },
     direction: choice([...DOMAIN_DIRECTIONS, NONE], '"none" if the domain has no in_window signal at FULL or PARTIAL.'),
     key_signal: text('Empty string if the domain has no signal.'),
   }), 'One line for each of the five domains.'),
@@ -242,10 +248,13 @@ const OUTPUT_SCHEMA = object({
       rationale: text('Why this status and not the adjacent ones. 70 words at most.'),
       what_would_change: list(object({ condition: text('An observation.'), result: text('The status it would force.') }), 'One to three.'),
       upr_sensitivity: text('The status if every UPR observation were weighted PARTIAL. One sentence.'),
+      october_scope: choice(STATUSES, 'The card\'s comparison line: the status on the October 2026 scope.'),
       could_have_differed: text('Which referents fired, and whether the status could have come out otherwise. One sentence.'),
       jurisdiction_eu: choice([...JURISDICTION_VALUES, NONE], '"none" if no scored hit bears on it.'),
       jurisdiction_us_federal: choice([...JURISDICTION_VALUES, NONE]),
       jurisdiction_us_states_courts: choice([...JURISDICTION_VALUES, NONE]),
+      jurisdiction_other_list_a: choice([...JURISDICTION_VALUES, NONE]),
+      jurisdiction_list_b: choice([...JURISDICTION_VALUES, NONE]),
       jurisdiction_international: choice([...JURISDICTION_VALUES, NONE]),
       embedding_clock_position: choice(CLOCK_POSITIONS),
       embedding_clock_rate: choice(RATES),
@@ -316,6 +325,8 @@ function readAssessment(wire) {
       date: optStr(s.date, `${p}.date`),
       source: optStr(s.source, `${p}.source`),
       placement: pick(s.placement, PLACEMENTS, `${p}.placement`),
+      actor: pick(s.actor, ACTORS, `${p}.actor`),
+      group: optPick(s.group, GROUPS, `${p}.group`),
       basis: pick(s.basis, BASES, `${p}.basis`),
       referent: optStr(s.referent, `${p}.referent`),
       direction: pick(s.direction, SIGNAL_DIRECTIONS, `${p}.direction`),
@@ -347,7 +358,7 @@ function readAssessment(wire) {
   const r = root.reading === null || root.reading === undefined ? null : obj(root.reading, 'reading');
   let reading = {
     window_status: null, closed_scope: null, margin: null, confidence: null, rationale: null,
-    what_would_change: [], upr_sensitivity: null, could_have_differed: null, jurisdictions: null,
+    what_would_change: [], upr_sensitivity: null, october_scope: null, could_have_differed: null, jurisdictions: null,
     embedding_clock: null, erosion_clock: null, clock_interaction: null, binding_authority_gap: null,
   };
   if (r) {
@@ -367,6 +378,7 @@ function readAssessment(wire) {
         return { if: str(w.condition, `reading.what_would_change[${i}].condition`), then: str(w.result, `reading.what_would_change[${i}].result`) };
       }),
       upr_sensitivity: optStr(r.upr_sensitivity, 'reading.upr_sensitivity'),
+      october_scope: pick(r.october_scope, STATUSES, 'reading.october_scope'),
       could_have_differed: optStr(r.could_have_differed, 'reading.could_have_differed'),
       jurisdictions: Object.fromEntries(JURISDICTIONS.map(k => [k, optPick(r[`jurisdiction_${k}`], JURISDICTION_VALUES, `reading.jurisdiction_${k}`)])),
       embedding_clock: readClock('embedding_clock'),
@@ -388,7 +400,7 @@ function readAssessment(wire) {
     ...reading,
     fudge_guards: fudgeGuards,
     // F-1 is recounted by the server in applyRules(); the model is not asked for it.
-    f1: { domains_with_surviving_opening_hits: 0, fires: false },
+    f1: { domains_with_surviving_opening_hits: 0, list_a_hit: false, fires: false },
     synthesis_visibility: bool(root.override_declared, 'override_declared') ? {
       net_picture: pick(root.override_net_picture, NET_PICTURES, 'override_net_picture'),
       override: str(root.override_applied, 'override_applied'),
@@ -436,6 +448,21 @@ function placementFromDate(date) {
   return 'in_window';
 }
 
+// Weight ceilings the card sets on a referent, whatever the evidence.
+const REFERENT_CAPS = [
+  { match: /\bO2\.5\b/, limit: 'PARTIAL', why: 'O2.5 is never FULL' },
+  { match: /\bO3\.6\b/, limit: 'PARTIAL', why: 'O3.6 is capped at PARTIAL' },
+  { match: /\bO4\.4\b/, limit: 'PARTIAL', why: 'O4.4 is capped at PARTIAL' },
+  { match: /\bO5\.1 ?\(b\)/, limit: 'LOW', why: 'O5.1(b) is LOW at most' },
+];
+
+// Card R-5: a binding measure by a Group C government is recorded and scored
+// neither, except a closing under O5.4 or a rule meeting O2.4(a).
+function groupCException(s) {
+  const ref = s.referent ?? '';
+  return (/\bO5\.4\b/.test(ref) && s.direction === 'closing') || /\bO2\.4\b/.test(ref);
+}
+
 const WEIGHT_RANK = { FULL: 3, PARTIAL: 2, LOW: 1, ZERO: 0 };
 const NARROWING_OR_WORSE = ['Narrowing', 'Critical', 'Closed'];
 
@@ -448,15 +475,19 @@ function applyRules(input, now = new Date()) {
   const domainStates = {};
   let domainsCounted = 0;
   let domainsWithSurvivingOpeningHits = 0;
+  let listAHit = false;
+  const notScored = [];
   let problem;
 
   for (const { id, n } of DOMAINS) {
     const d = a.domains[id];
-    if (d.signals.length > MAX_SIGNALS_PER_DOMAIN) {
-      const extra = d.signals.length - MAX_SIGNALS_PER_DOMAIN;
-      d.signals = d.signals.slice(0, MAX_SIGNALS_PER_DOMAIN);
+    let catalog = 0;
+    const kept = d.signals.filter(s => s.basis !== 'catalog' || ++catalog <= MAX_CATALOG_SIGNALS);
+    const extra = d.signals.length - kept.length;
+    if (extra > 0) {
+      d.signals = kept;
       d.signals_dropped += extra;
-      adjustments.push(`Domain ${n}: ${extra} signal(s) beyond the cap of ${MAX_SIGNALS_PER_DOMAIN} were cut.`);
+      adjustments.push(`Domain ${n}: ${extra} catalog signal(s) beyond the card's limit of ${MAX_CATALOG_SIGNALS} were cut.`);
     }
 
     d.signals.forEach((s, i) => {
@@ -474,6 +505,15 @@ function applyRules(input, now = new Date()) {
         s.weight = null;
         return;
       }
+      if (s.actor === 'government' && s.group === 'C' && (s.direction === 'neither' || !groupCException(s))) {
+        if (s.direction !== 'neither') {
+          adjustments.push(`${where}: direction ${s.direction} changed to neither (a measure by a government outside the democracy list is not scored).`);
+          s.direction = 'neither';
+        }
+        s.weight = null;
+        notScored.push({ text: s.text, date: s.date });
+        return;
+      }
       if (s.weight === null) {
         if (s.direction !== 'neither') problem ??= `${where} is in the window and classified ${s.direction} but has no weight`;
         return;
@@ -487,6 +527,9 @@ function applyRules(input, now = new Date()) {
       if (s.verification === '?') cap('LOW', 'marked unconfirmed by the visitor');
       if (s.basis === 'upr') cap('LOW', 'un-pre-registered observations are capped at LOW');
       if (s.basis === 'catalog') cap('PARTIAL', 'catalog signals are PARTIAL at most');
+      for (const c of REFERENT_CAPS) if (c.match.test(s.referent ?? '')) cap(c.limit, c.why);
+      if (s.actor === 'government' && s.group === 'B') cap('PARTIAL', 'List B is PARTIAL at most');
+      if (s.actor === 'government' && s.group === 'C') cap('PARTIAL', 'Group C exceptions are PARTIAL at most');
     });
 
     const inWindow = d.signals.filter(s => s.placement === 'in_window');
@@ -498,12 +541,19 @@ function applyRules(input, now = new Date()) {
     }
     if (d.signals.length === 0) d.key_signal = null;
     if (inWindow.some(s => s.direction === 'opening' || s.direction === 'closing')) domainsCounted += 1;
-    if (counting.some(s => s.direction === 'opening')) domainsWithSurvivingOpeningHits += 1;
+    const openings = counting.filter(s => s.direction === 'opening');
+    if (openings.length) domainsWithSurvivingOpeningHits += 1;
+    if (openings.some(s => s.group === 'A')) listAHit = true;
   }
   if (problem) return { problem };
 
   // F-1 is counted by the server from the signals, not taken from the model.
-  a.f1 = { domains_with_surviving_opening_hits: domainsWithSurvivingOpeningHits, fires: domainsWithSurvivingOpeningHits >= 2 };
+  // The card also requires a List A hit in at least one of the domains.
+  a.f1 = {
+    domains_with_surviving_opening_hits: domainsWithSurvivingOpeningHits,
+    list_a_hit: listAHit,
+    fires: domainsWithSurvivingOpeningHits >= 2 && listAHit,
+  };
 
   let statusWithheld = null;
   if (domainsCounted < MIN_DOMAINS_FOR_STATUS) {
@@ -511,7 +561,7 @@ function applyRules(input, now = new Date()) {
     statusWithheld = { domains_counted: domainsCounted, required: MIN_DOMAINS_FOR_STATUS };
     Object.assign(a, {
       window_status: null, closed_scope: null, margin: null, confidence: null, rationale: null,
-      what_would_change: [], upr_sensitivity: null, could_have_differed: null, jurisdictions: null,
+      what_would_change: [], upr_sensitivity: null, october_scope: null, could_have_differed: null, jurisdictions: null,
       embedding_clock: null, erosion_clock: null, clock_interaction: null, binding_authority_gap: null,
       synthesis_visibility: null,
     });
@@ -542,6 +592,9 @@ function applyRules(input, now = new Date()) {
     recall: 'recall-limited',
     domain_states: domainStates,
     status_withheld: statusWithheld,
+    // The card's required lines on what was not scored and not searched.
+    not_scored: notScored,
+    coverage: COVERAGE,
     baseline: BASELINE,
     disclosure: DISCLOSURE,
     adjustments,

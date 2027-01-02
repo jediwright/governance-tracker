@@ -11,7 +11,7 @@ import type { AccessContext } from '../permissions';
 import { canSubmit } from '../permissions';
 import type { DomainDirection } from '../synthesis';
 import { useSynthesis, CONTESTED, NO_DATA, CONTEXT_ONLY } from '../synthesis';
-import { BASELINE } from '../method.generated';
+import { BASELINE, CARD } from '../method.generated';
 
 const DIRECTION_STYLE: Record<DomainDirection, { dot: string; ring: string }> = {
   opening:   { dot: 'bg-emerald-500', ring: 'ring-emerald-200' },
@@ -60,8 +60,8 @@ function DomainCard({ domainId, label, accessCtx, externalDraft, onDraftChange }
   const writable = canSubmit(accessCtx);
   const hasPersistedSignal = !!state.signal;
 
-  // The status row is read-only. Before a run it shows the Q3 record. After a
-  // run it shows this run's reading for the domain, with the Q3 record beside it.
+  // The status row is read-only. Before a run it shows the baseline record. After a
+  // run it shows this run's reading for the domain, with the baseline beside it.
   const synthesis = useSynthesis();
   const domain = DOMAINS.find(d => d.id === domainId)!;
   const baseline = BASELINE.domains[domainId];
@@ -75,7 +75,7 @@ function DomainCard({ domainId, label, accessCtx, externalDraft, onDraftChange }
       : runState === 'context_only'
         ? CONTEXT_ONLY
         : direction ? wordFor(direction) : 'No direction yet';
-  const readingSource = runState === null ? 'Q3 record' : 'This run';
+  const readingSource = runState === null ? BASELINE.record : 'This run';
   const cfg = direction ? DIRECTION_STYLE[direction] : NEUTRAL_STYLE;
 
   // The box can be saved whenever it differs from what is stored. Saving an
@@ -129,16 +129,16 @@ function DomainCard({ domainId, label, accessCtx, externalDraft, onDraftChange }
         </ul>
         <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">
           {runState === null && (
-            <>Q3 record: <span className="text-gray-600">{baseline.status}</span> · trend {baseline.trend.toLowerCase()}. Shown in the record's own wording, not re-mapped to the row above.</>
+            <>{BASELINE.record}: <span className="text-gray-600">{baseline.status}</span> · trend {baseline.trend.toLowerCase()}. Shown in the record's own wording, not re-mapped to the row above.</>
           )}
           {runState === 'scored' && (
-            <>{direction ? 'From this run\'s in-window signals.' : 'In-window signals were entered, none at a weight that sets a direction.'} Q3 record: <span className="text-gray-600">{baseline.status}</span> · trend {baseline.trend.toLowerCase()} (not re-mapped).</>
+            <>{direction ? 'From this run\'s in-window signals.' : 'In-window signals were entered, none at a weight that sets a direction.'} {BASELINE.record}: <span className="text-gray-600">{baseline.status}</span> · trend {baseline.trend.toLowerCase()} (not re-mapped).</>
           )}
           {runState === 'context_only' && (
-            <>Only signals dated outside Oct 1 – Dec 31, 2026, or undated, were entered. They carry no weight. Q3 record: <span className="text-gray-600">{baseline.status}</span> · trend {baseline.trend.toLowerCase()}.</>
+            <>Only signals dated outside {CARD.window.label}, or undated, were entered. They carry no weight. {BASELINE.record}: <span className="text-gray-600">{baseline.status}</span> · trend {baseline.trend.toLowerCase()}.</>
           )}
           {runState === 'no_data' && (
-            <>No signal was entered for this domain in the last run. Q3 record: <span className="text-gray-600">{baseline.status}</span> · trend {baseline.trend.toLowerCase()}.</>
+            <>No signal was entered for this domain in the last run. {BASELINE.record}: <span className="text-gray-600">{baseline.status}</span> · trend {baseline.trend.toLowerCase()}.</>
           )}
         </p>
       </div>

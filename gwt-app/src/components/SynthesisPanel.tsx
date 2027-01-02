@@ -14,10 +14,12 @@ const STATUS_COLORS: Record<string, string> = {
 };
 const BASELINE_STYLE = 'text-gray-700 bg-gray-50 border-gray-200';
 
-// Wording taken from the published Q3 article, so the app and the article match.
-const BASELINE_HEADLINE = 'Narrowing, by a thin margin';
-const BASELINE_CONFIDENCE = 'low to medium';
-const BASELINE_REVIEW = "The record's own review list is still open.";
+// The baseline's wording comes from method/baseline.json, and the quarter's from
+// the card, so neither has to be changed here when the next card is locked.
+const BASELINE_HEADLINE = BASELINE.headline;
+const BASELINE_CONFIDENCE = BASELINE.confidence;
+const BASELINE_REVIEW = `${BASELINE.caveat}.`;
+const QUARTER = CARD.window.quarter;
 const CARD_CAVEAT = "These are the tracker's own working rules, not a standard anyone else has set.";
 
 const CONFIDENCE_WORDS = { low: 'low', low_medium: 'low to medium', medium: 'medium' } as const;
@@ -37,9 +39,11 @@ const JURISDICTION_LABELS = {
   eu: 'EU',
   us_federal: 'US federal',
   us_states_courts: 'US states and courts',
+  other_list_a: 'Other List A',
+  list_b: 'List B',
   international: 'International',
 } as const;
-const JURISDICTION_KEYS = ['eu', 'us_federal', 'us_states_courts', 'international'] as const;
+const JURISDICTION_KEYS = ['eu', 'us_federal', 'us_states_courts', 'other_list_a', 'list_b', 'international'] as const;
 const GUARD_WORDS = { satisfied: 'Satisfied', declared: 'Declared', not_applicable: 'Not applicable' } as const;
 
 function directionWord(domainId: DomainId, direction: DomainDirection): string {
@@ -64,6 +68,7 @@ function basisText(s: ScoredSignal): string {
 function signalLine(s: ScoredSignal): string {
   const parts = [
     PLACEMENT_WORDS[s.placement],
+    s.group === null ? 'place not stated' : s.group === 'C' ? 'Group C' : `List ${s.group}`,
     basisText(s),
     s.direction,
     s.weight ? `weight ${s.weight}` : 'no weight',
@@ -95,7 +100,7 @@ function BaselineBlock({ note }: { note: string }) {
   return (
     <div className={`p-4 rounded-lg border ${BASELINE_STYLE}`}>
       <div className="text-xs font-semibold uppercase tracking-wider mb-1 opacity-70">
-        Window Status · Q3 record · {BASELINE.period}
+        Window Status · {BASELINE.record} · {BASELINE.period}
       </div>
       <div className="text-2xl font-semibold font-serif mb-2">{BASELINE_HEADLINE}</div>
       <p className="text-xs leading-relaxed mb-1">{note}</p>
@@ -119,21 +124,21 @@ function buildMarkdown(r: SynthesisResponse): string {
     `**Method:** ${m.method} · **Model:** ${m.model} · **Run:** ${runTime(m)}`,
     `**Basis:** signals as entered, not checked · **Recall:** limited; no search was run`,
     '',
-    '## Baseline (Q3 record)',
+    `## Baseline (${BASELINE.record})`,
     `**${BASELINE_HEADLINE}** · ${BASELINE.period} · confidence ${BASELINE_CONFIDENCE}. ${BASELINE_REVIEW}`,
-    `As the card states it: ${BASELINE.as_stated}`,
+    `As the record states it: ${BASELINE.as_stated}`,
     '',
   ];
 
   if (a.window_status) {
-    lines.push('## Reading from Q4 signals so far');
+    lines.push(`## Reading from ${QUARTER} signals so far`);
     lines.push(`**Window status:** ${a.window_status}${a.closed_scope ? ` (${a.closed_scope})` : ''}`);
     if (a.margin) lines.push(`**Margin:** ${a.margin.size}; nearest ${a.margin.nearest}`);
     if (a.confidence) lines.push(`**Confidence:** ${CONFIDENCE_WORDS[a.confidence]}`);
     if (a.rationale) lines.push('', a.rationale);
   } else {
     lines.push('## No new reading');
-    lines.push(`Not enough Q4 signals yet to move the baseline. ${m.status_withheld?.domains_counted ?? 0} of the ${m.status_withheld?.required ?? 3} domains needed have a signal dated in the window and classified opening or closing.`);
+    lines.push(`Not enough ${QUARTER} signals yet to move the baseline. ${m.status_withheld?.domains_counted ?? 0} of the ${m.status_withheld?.required ?? 3} domains needed have a signal dated in the window and classified opening or closing.`);
   }
   lines.push('');
   lines.push('## Since the baseline');
@@ -148,6 +153,7 @@ function buildMarkdown(r: SynthesisResponse): string {
     lines.push('');
   }
   if (a.upr_sensitivity) lines.push(`**If every un-pre-registered observation were weighted PARTIAL:** ${a.upr_sensitivity}`);
+  if (a.october_scope) lines.push(`**On the October 2026 scope (a comparison, not a second verdict):** ${a.october_scope}`);
   if (a.could_have_differed) lines.push(`**Could it have come out otherwise:** ${a.could_have_differed}`);
   if (a.upr_sensitivity || a.could_have_differed) lines.push('');
 
@@ -156,22 +162,26 @@ function buildMarkdown(r: SynthesisResponse): string {
     const dr = a.domains[d.id];
     const base = BASELINE.domains[d.id];
     lines.push(`### ${d.n}. ${d.label}`);
-    lines.push(`**This run:** ${domainReading(d.id, r)} · **Q3 record:** ${base.status}, trend ${base.trend.toLowerCase()} (not re-mapped)`);
+    lines.push(`**This run:** ${domainReading(d.id, r)} · **${BASELINE.record}:** ${base.status}, trend ${base.trend.toLowerCase()} (not re-mapped)`);
     for (const s of dr?.signals ?? []) {
       lines.push(`- ${s.text}${s.date ? ` (${s.date})` : ''}${s.source ? ` [${s.source}]` : ''}`);
       lines.push(`  - ${signalLine(s)}`);
       for (const l of s.lenses) lines.push(`  - Lens: ${l.lens}, ${l.move}. Reversal condition: ${l.reversal_condition} (${l.searched})`);
       if (s.note) lines.push(`  - ${s.note}`);
     }
-    if (dr?.signals_dropped) lines.push(`- ${dr.signals_dropped} further signal(s) not scored (cap of 5 per domain).`);
+    if (dr?.signals_dropped) lines.push(`- ${dr.signals_dropped} further catalog signal(s) not scored (the card's limit is 5 per domain).`);
     lines.push('');
   }
 
   if (a.jurisdictions) {
     lines.push('## Jurisdiction lines (supplementary; not verdicts)');
-    for (const k of JURISDICTION_KEYS) lines.push(`- ${JURISDICTION_LABELS[k]}: ${a.jurisdictions[k] ?? 'no scored hit bears on it'}`);
+    for (const k of JURISDICTION_KEYS) lines.push(`- ${JURISDICTION_LABELS[k]}: ${a.jurisdictions[k] ?? 'no scored hits'}`);
     lines.push('');
   }
+  lines.push('## Binding measures by governments outside the democracy list (not scored)');
+  if (m.not_scored.length) for (const x of m.not_scored) lines.push(`- ${x.text}${x.date ? ` (${x.date})` : ''}`);
+  else lines.push('None among the signals entered.');
+  lines.push('', `**Coverage:** ${m.coverage}`, '');
   if (a.embedding_clock && a.erosion_clock && a.binding_authority_gap) {
     lines.push('## Clocks and gap');
     lines.push(`**Embedding clock:** ${clockLine(a.embedding_clock)}. ${a.embedding_clock.detail}`);
@@ -182,7 +192,7 @@ function buildMarkdown(r: SynthesisResponse): string {
   }
 
   lines.push('## Checks');
-  lines.push(`**F-1:** ${a.f1.domains_with_surviving_opening_hits} domain(s) with a surviving opening-hit; ${a.f1.fires ? 'fires' : 'does not fire'} (counted by the server).`);
+  lines.push(`**F-1:** ${a.f1.domains_with_surviving_opening_hits} domain(s) with a surviving opening-hit; ${a.f1.list_a_hit ? 'at least one' : 'none'} from List A; ${a.f1.fires ? 'fires' : 'does not fire'} (counted by the server).`);
   if (a.synthesis_visibility) {
     const sv = a.synthesis_visibility;
     lines.push(`**Synthesis-visibility declaration:** net picture ${sv.net_picture}. Override: ${sv.override} Discounted: ${sv.discounted} Why: ${sv.why}`);
@@ -325,13 +335,13 @@ export function SynthesisPanel() {
           <BaselineBlock
             note={hasSignals
               ? 'Signals entered. Run synthesis to read them against this baseline.'
-              : 'No Q4 signals entered yet.'}
+              : `No ${QUARTER} signals entered yet.`}
           />
         )}
 
         {a && meta && !a.window_status && (
           <BaselineBlock
-            note={`Not enough Q4 signals yet to move it. ${meta.status_withheld?.domains_counted ?? 0} of the ${meta.status_withheld?.required ?? 3} domains needed have a signal dated Oct 1 – Dec 31, 2026 and classified opening or closing. Each signal is still listed below.`}
+            note={`Not enough ${QUARTER} signals yet to move it. ${meta.status_withheld?.domains_counted ?? 0} of the ${meta.status_withheld?.required ?? 3} domains needed have a signal dated ${CARD.window.label} and classified opening or closing. Each signal is still listed below.`}
           />
         )}
 
@@ -339,7 +349,7 @@ export function SynthesisPanel() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className={`md:col-span-2 p-4 rounded-lg border ${STATUS_COLORS[a.window_status] ?? STATUS_COLORS['Holding']}`}>
               <div className="text-xs font-semibold uppercase tracking-wider mb-1 opacity-70">
-                Window Status · Q4 signals so far
+                Window Status · {QUARTER} signals so far
               </div>
               <div className="text-2xl font-semibold font-serif mb-2">
                 {a.window_status}{a.closed_scope ? ` (${a.closed_scope})` : ''}
@@ -351,7 +361,7 @@ export function SynthesisPanel() {
               {a.rationale && <p className="text-xs leading-relaxed opacity-90">{a.rationale}</p>}
             </div>
             <div className={`p-4 rounded-lg border ${BASELINE_STYLE}`}>
-              <div className="text-xs font-semibold uppercase tracking-wider mb-1 opacity-70">Baseline · Q3 record</div>
+              <div className="text-xs font-semibold uppercase tracking-wider mb-1 opacity-70">Baseline · {BASELINE.record}</div>
               <div className="text-sm font-semibold font-serif mb-1">{BASELINE_HEADLINE}</div>
               <p className="text-xs leading-relaxed opacity-70">
                 {BASELINE.period}. Confidence {BASELINE_CONFIDENCE}. {BASELINE_REVIEW}
@@ -388,6 +398,9 @@ export function SynthesisPanel() {
                 {a.upr_sensitivity && (
                   <p className="text-xs text-gray-500 mt-1.5 leading-relaxed"><span className="text-gray-400">If every un-pre-registered observation were weighted PARTIAL: </span>{a.upr_sensitivity}</p>
                 )}
+                {a.october_scope && (
+                  <p className="text-xs text-gray-500 mt-1 leading-relaxed"><span className="text-gray-400">On the October 2026 scope (a comparison, not a second verdict): </span>{a.october_scope}</p>
+                )}
                 {a.could_have_differed && (
                   <p className="text-xs text-gray-500 mt-1 leading-relaxed"><span className="text-gray-400">Could it have come out otherwise: </span>{a.could_have_differed}</p>
                 )}
@@ -418,11 +431,22 @@ export function SynthesisPanel() {
               <DetailCard label="Jurisdiction lines · supplementary, not verdicts">
                 <ul className="text-xs text-gray-700 grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-0.5">
                   {JURISDICTION_KEYS.map(k => (
-                    <li key={k}><span className="text-gray-400">{JURISDICTION_LABELS[k]}: </span>{a.jurisdictions?.[k] ?? 'no scored hit bears on it'}</li>
+                    <li key={k}><span className="text-gray-400">{JURISDICTION_LABELS[k]}: </span>{a.jurisdictions?.[k] ?? 'no scored hits'}</li>
                   ))}
                 </ul>
               </DetailCard>
             )}
+
+            <DetailCard label="Binding measures by governments outside the democracy list (not scored)">
+              {meta.not_scored.length === 0
+                ? <p className="text-xs text-gray-600 leading-relaxed">None among the signals entered.</p>
+                : (
+                  <ul className="text-xs text-gray-700 leading-relaxed list-disc pl-4">
+                    {meta.not_scored.map((x, i) => <li key={i}>{x.text}{x.date ? ` (${x.date})` : ''}</li>)}
+                  </ul>
+                )}
+              <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">{meta.coverage}</p>
+            </DetailCard>
 
             <DetailCard label="Signals as the card reads them">
               <div className="space-y-3">
@@ -433,7 +457,7 @@ export function SynthesisPanel() {
                     <div key={d.id}>
                       <div className="text-xs font-semibold text-gray-700">
                         {d.n}. {d.label}
-                        <span className="font-normal text-gray-500"> · this run: {domainReading(d.id, result!)} · Q3 record: {base.status}</span>
+                        <span className="font-normal text-gray-500"> · this run: {domainReading(d.id, result!)} · {BASELINE.record}: {base.status}</span>
                       </div>
                       {(dr?.signals.length ?? 0) === 0 && <p className="text-xs text-gray-400 mt-0.5">No signal entered.</p>}
                       <ul className="mt-1 space-y-1.5">
@@ -449,7 +473,7 @@ export function SynthesisPanel() {
                         ))}
                       </ul>
                       {!!dr?.signals_dropped && (
-                        <p className="text-xs text-gray-400 mt-1">{dr.signals_dropped} further signal(s) not scored (cap of 5 per domain).</p>
+                        <p className="text-xs text-gray-400 mt-1">{dr.signals_dropped} further catalog signal(s) not scored (the card's limit is 5 per domain).</p>
                       )}
                     </div>
                   );
@@ -473,7 +497,7 @@ export function SynthesisPanel() {
 
             <DetailCard label="Checks">
               <p className="text-xs text-gray-700 leading-relaxed">
-                F-1: {a.f1.domains_with_surviving_opening_hits} domain(s) with a surviving opening-hit; {a.f1.fires ? 'fires' : 'does not fire'}. Counted by the server from the signals above.
+                F-1: {a.f1.domains_with_surviving_opening_hits} domain(s) with a surviving opening-hit; {a.f1.list_a_hit ? 'at least one' : 'none'} from List A; {a.f1.fires ? 'fires' : 'does not fire'}. Counted by the server from the signals above.
               </p>
               {a.synthesis_visibility && (
                 <p className="text-xs text-gray-700 leading-relaxed mt-1">

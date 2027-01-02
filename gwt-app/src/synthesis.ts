@@ -15,6 +15,8 @@ export interface ScoredSignal {
   date: string | null;
   source: string | null;
   placement: Placement;
+  actor: 'government' | 'other';
+  group: 'A' | 'B' | 'C' | null;
   basis: 'referent' | 'catalog' | 'upr';
   referent: string | null;
   direction: SignalDirection;
@@ -46,11 +48,12 @@ export interface Assessment {
   rationale: string | null;
   what_would_change: { if: string; then: string }[];
   upr_sensitivity: string | null;
+  october_scope: WindowStatus | null;
   could_have_differed: string | null;
   fudge_guards: Record<string, { result: 'satisfied' | 'declared' | 'not_applicable'; note: string }>;
-  f1: { domains_with_surviving_opening_hits: number; fires: boolean };
+  f1: { domains_with_surviving_opening_hits: number; list_a_hit: boolean; fires: boolean };
   synthesis_visibility: { net_picture: string; override: string; discounted: string; why: string } | null;
-  jurisdictions: Record<'eu' | 'us_federal' | 'us_states_courts' | 'international', string | null> | null;
+  jurisdictions: Record<'eu' | 'us_federal' | 'us_states_courts' | 'other_list_a' | 'list_b' | 'international', string | null> | null;
   embedding_clock: Clock | null;
   erosion_clock: Clock | null;
   clock_interaction: string | null;
@@ -77,6 +80,8 @@ export interface Meta {
   recall: 'recall-limited';
   domain_states: Record<DomainId, DomainRunState>;
   status_withheld: null | { domains_counted: number; required: number };
+  not_scored: { text: string; date: string | null }[];
+  coverage: string;
   disclosure: string;
   adjustments: string[];
 }
@@ -89,16 +94,17 @@ export interface SynthesisResponse {
 // A light check that the reply has the expected shape before the app shows it.
 export function isSynthesisResponse(value: unknown): value is SynthesisResponse {
   if (typeof value !== 'object' || value === null) return false;
-  const v = value as { assessment?: { domains?: unknown; since_baseline?: unknown }; meta?: { domain_states?: unknown; disclosure?: unknown } };
+  const v = value as { assessment?: { domains?: unknown; since_baseline?: unknown }; meta?: { domain_states?: unknown; disclosure?: unknown; not_scored?: unknown } };
   return typeof v.assessment?.domains === 'object' && v.assessment.domains !== null
     && typeof v.assessment.since_baseline === 'object' && v.assessment.since_baseline !== null
     && typeof v.meta?.domain_states === 'object' && v.meta.domain_states !== null
-    && typeof v.meta.disclosure === 'string';
+    && typeof v.meta.disclosure === 'string'
+    && Array.isArray(v.meta.not_scored);
 }
 
 // The latest result, shared by the synthesis panel, the domain cards and the
 // board export. It lives in memory only: the app stores signals in the browser
-// and does not store results, so a reload returns every card to the Q3 record.
+// and does not store results, so a reload returns every card to the baseline record.
 let current: SynthesisResponse | null = null;
 const listeners = new Set<() => void>();
 

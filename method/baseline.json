@@ -1,18 +1,35 @@
 {
-  "status": "Narrowing",
-  "margin": { "size": "thin", "nearest": "Holding" },
-  "confidence": "low_medium",
-  "period": "Jul 1 – Sep 30, 2026",
-  "caveat": "Not fully human-reviewed",
+  "record": "Q4 record",
+  "status": "Holding",
+  "headline": "Holding",
+  "confidence": "medium that the status is not Narrowing; low to medium on Holding rather than Opening, which rests on judgment",
+  "period": "Oct 1 – Dec 31, 2026",
+  "recall": "complete, with stated gaps",
+  "as_stated": "Status: HOLDING. Window: October 1 to December 31, 2026. Recall designation: complete, with stated gaps. Confidence. Medium that the status is not Narrowing. Low to medium on Holding rather than Opening, which rests on judgment. The move to Holding is one step, and not a clean comparison.",
+  "caveat": "Search complete, with stated gaps",
   "sources": [
-    "governance_tracker_Q3_formal_2026-10.md",
-    "governance_tracker_Q3_formal_addendum_2026-10.md"
+    "governance_tracker_Q4_2026_verdict_2027-01-01.md"
   ],
   "domains": {
-    "regulatory": { "status": "Holding, leaning advancing", "trend": "Stable to improving" },
-    "technical": { "status": "Contested", "trend": "Contested" },
-    "capability": { "status": "Widening", "trend": "Declining" },
-    "democratic": { "status": "Contested, thin", "trend": "Declining federally" },
-    "industry": { "status": "Concentrating", "trend": "Declining" }
+    "regulatory": {
+      "status": "Advancing",
+      "trend": "Improving"
+    },
+    "technical": {
+      "status": "Opening on the card's tests; dependency not measured",
+      "trend": "Improving on controls"
+    },
+    "capability": {
+      "status": "Widening",
+      "trend": "Declining"
+    },
+    "democratic": {
+      "status": "Holding",
+      "trend": "Stable"
+    },
+    "industry": {
+      "status": "Away from accountability, on thin evidence",
+      "trend": "Declining"
+    }
   }
 }
