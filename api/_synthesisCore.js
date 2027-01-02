@@ -479,6 +479,13 @@ function groupCException(s) {
   return (/\bO5\.4\b/.test(ref) && s.direction === 'closing') || /\bO2\.4\b/.test(ref);
 }
 
+// Each clock stays at the baseline's position unless a counting signal in one of
+// these domains gives it a reason to move. Having no signal is not evidence.
+const CLOCK_DOMAINS = [
+  { key: 'embedding_clock', base: 'embedding', domains: ['technical', 'capability'], name: 'Embedding clock', where: 'Domain 2 or 3' },
+  { key: 'erosion_clock', base: 'erosion', domains: ['democratic'], name: 'Institutional-erosion clock', where: 'Domain 4' },
+];
+
 const WEIGHT_RANK = { FULL: 3, PARTIAL: 2, LOW: 1, ZERO: 0 };
 const NARROWING_OR_WORSE = ['Narrowing', 'Critical', 'Closed'];
 
@@ -492,6 +499,7 @@ function applyRules(input, now = new Date()) {
   let domainsCounted = 0;
   let domainsWithSurvivingOpeningHits = 0;
   let listAHit = false;
+  const countingDomains = new Set();
   const notScored = [];
   let problem;
 
@@ -551,6 +559,7 @@ function applyRules(input, now = new Date()) {
     const inWindow = d.signals.filter(s => s.placement === 'in_window');
     domainStates[id] = d.signals.length === 0 ? 'no_data' : inWindow.length === 0 ? 'context_only' : 'scored';
     const counting = inWindow.filter(s => WEIGHT_RANK[s.weight] >= WEIGHT_RANK.PARTIAL);
+    if (counting.some(s => s.direction !== 'neither')) countingDomains.add(id);
     if (counting.length === 0 && d.direction !== null) {
       if (domainStates[id] === 'scored') adjustments.push(`Domain ${n}: direction removed; no in-window signal at FULL or PARTIAL.`);
       d.direction = null;
@@ -594,6 +603,20 @@ function applyRules(input, now = new Date()) {
     if (a.f1.fires && NARROWING_OR_WORSE.includes(a.window_status) && a.synthesis_visibility === null) {
       return { problem: `F-1 fires and the status is ${a.window_status}, with no synthesis-visibility declaration` };
     }
+  }
+
+  if (a.window_status !== null) {
+    let carried = 0;
+    for (const c of CLOCK_DOMAINS) {
+      if (c.domains.some(id => countingDomains.has(id))) continue;
+      const base = BASELINE.clocks[c.base];
+      if (a[c.key].position !== base.position || a[c.key].rate !== base.rate) {
+        adjustments.push(`${c.name}: ${a[c.key].position}, ${a[c.key].rate} returned to the baseline's ${base.position}, ${base.rate}; no counting signal in ${c.where}.`);
+      }
+      a[c.key] = { ...base, detail: `Carried forward from the ${BASELINE.record}: no signal at FULL or PARTIAL was entered in ${c.where}.` };
+      carried += 1;
+    }
+    if (carried === CLOCK_DOMAINS.length) a.clock_interaction = BASELINE.clocks.interaction;
   }
 
   const meta = {

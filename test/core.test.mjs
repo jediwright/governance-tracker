@@ -296,6 +296,24 @@ test('weight ceilings on single referents', () => {
   assert.deepEqual([w('technical'), w('capability'), w('democratic'), w('industry')], [['PARTIAL'], ['PARTIAL'], ['PARTIAL'], ['LOW', 'FULL']]);
 });
 
+test('a clock stays at the baseline unless a counting signal supports a move', () => {
+  assert.ok(SYSTEM_PROMPT.includes('Clocks: embedding mid, accelerating; institutional erosion mid, steady; interaction partially offsetting'));
+  const moved = { erosion_clock_position: 'early', embedding_clock_position: 'late', clock_interaction: 'reinforcing' };
+  const noD4 = run(wire(three(), reading(moved)));
+  assert.equal(noD4.assessment.erosion_clock.position, 'mid');
+  assert.match(noD4.assessment.erosion_clock.detail, /Carried forward from the Q4 record/);
+  assert.equal(noD4.assessment.embedding_clock.position, 'late', 'Domains 2 and 3 have counting signals');
+  assert.ok(noD4.meta.adjustments.some(x => x.startsWith('Institutional-erosion clock')));
+  const withD4 = run(wire({ ...three(), democratic: dom([sig({ referent: 'O4.1' })], 'opening') }, reading(moved)));
+  assert.equal(withD4.assessment.erosion_clock.position, 'early');
+  const neither = run(wire({
+    regulatory: dom([sig()], 'opening'),
+    democratic: dom([sig({ weight: 'LOW' })], 'none'),
+    industry: dom([sig({ direction: 'closing' })], 'closing'),
+  }, reading(moved)));
+  assert.deepEqual([neither.assessment.embedding_clock.rate, neither.assessment.erosion_clock.position, neither.assessment.clock_interaction], ['accelerating', 'mid', 'partially offsetting']);
+});
+
 test('F-1 needs a List A hit', () => {
   const b = () => dom([sig({ acted_by: 'government_B', weight: 'PARTIAL' })], 'opening');
   const closing = dom([sig({ direction: 'closing' })], 'closing');

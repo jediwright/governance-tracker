@@ -52,6 +52,9 @@ const baselineTokens = {
   BASELINE_SOURCES: baseline.sources.join(', '),
   BASELINE_PERIOD: baseline.period,
   BASELINE_AS_STATED: baseline.as_stated,
+  BASELINE_CLOCKS: `  Clocks: embedding ${baseline.clocks.embedding.position}, ${baseline.clocks.embedding.rate}; `
+    + `institutional erosion ${baseline.clocks.erosion.position}, ${baseline.clocks.erosion.rate}; `
+    + `interaction ${baseline.clocks.interaction}`,
   BASELINE_DOMAINS: Object.entries(DOMAIN_LABELS)
     .map(([id, label]) => `  ${label}: ${baseline.domains[id].status} | Trend: ${baseline.domains[id].trend.toLowerCase()}`)
     .join('\n'),
