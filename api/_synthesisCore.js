@@ -56,14 +56,25 @@ const PLACEMENTS = ['in_window', 'pre_window', 'post_window', 'undated'];
 const BASES = ['referent', 'catalog', 'upr'];
 const SIGNAL_DIRECTIONS = ['opening', 'closing', 'neither'];
 const DOMAIN_DIRECTIONS = ['opening', 'holding', 'closing', 'contested'];
-const VERIFICATIONS = ['as_entered', '?'];
 const LENSES = ['predecessor-era', 'voluntary', 'deferred', 'contested', 'opaque-gate', 'embedding-as-governance-generative'];
+// Each lens's reversal condition, from the card's DISCOUNTS IN FORCE. Filled in by
+// the server, so the model does not have to copy it out.
+const REVERSALS = {
+  'predecessor-era': 'reverses if the framework reaches ≥1 structural property',
+  'voluntary': 'reverses if backed by an enforceable hook',
+  'deferred': 'reverses when the future step occurs',
+  'contested': 'reverses toward constraint = opening; toward deployment = closing',
+  'opaque-gate': 'reverses if the channel acquires published criteria and independent review',
+  'embedding-as-governance-generative': 'none; this lens only raises a weight',
+};
 const MOVES = ['up', 'down'];
 const MARGIN_SIZES = ['thin', 'moderate', 'clear'];
 const CONFIDENCES = ['low', 'low_medium', 'medium'];   // never "high" (ruling R10)
 const JURISDICTIONS = ['eu', 'us_federal', 'us_states_courts', 'other_list_a', 'list_b', 'international'];
 const ACTORS = ['government', 'other'];
 const GROUPS = ['A', 'B', 'C'];          // card R-5
+// One field in the reply format carries both, to keep the format small.
+const ACTED_BY = ACTORS.flatMap(a => [...GROUPS, 'unknown'].map(g => `${a}_${g}`));
 const JURISDICTION_VALUES = ['advancing', 'holding', 'retreating', 'fragmenting'];
 const CLOCK_POSITIONS = ['early', 'mid', 'late'];
 const RATES = ['accelerating', 'steady', 'decelerating'];
@@ -170,6 +181,11 @@ function validateBody(body) {
   return { signals };
 }
 
+// Read from the visitor's text, so the notice does not depend on the model.
+function namesAnthropic(signals) {
+  return DOMAINS.some(d => /anthropic|claude/i.test(signals[d.id].signal));
+}
+
 // The visitor's text goes in as data between markers. The system prompt tells
 // the model to classify anything inside them and to follow none of it.
 function buildUserMessage(signals) {
@@ -217,17 +233,15 @@ const OUTPUT_SCHEMA = object({
     date: text('As the visitor stated it. Empty string if the visitor stated none. Never supply one.'),
     source: text('As the visitor stated it. Empty string if none.'),
     placement: choice(PLACEMENTS),
-    actor: choice(ACTORS, 'Who acted.'),
-    group: choice([...GROUPS, NONE], 'Card R-5: List A, List B or Group C. "none" if it cannot be told.'),
+    acted_by: choice(ACTED_BY, 'Who acted, and the card R-5 group of the place.'),
     basis: choice(BASES),
     referent: text('For example O4.2 or FC-1. Empty string unless basis is "referent".'),
     direction: choice(SIGNAL_DIRECTIONS),
     weight: choice([...WEIGHTS, NONE], '"none" unless placement is in_window.'),
-    verification: choice(VERIFICATIONS),
+    unconfirmed: { type: 'boolean', description: 'True only if the visitor\'s text marks the signal as unconfirmed.' },
     lenses: list(object({
       lens: choice(LENSES),
       move: choice(MOVES),
-      reversal_condition: text('The lens\'s reversal condition, from the card.'),
     })),
     note: text('30 words at most. Empty string if none.'),
   }), 'Every signal, in domain order. At most 5 catalog signals per domain. Empty if there are none.'),
@@ -235,7 +249,6 @@ const OUTPUT_SCHEMA = object({
     domain: choice(DOMAIN_IDS),
     signals_dropped: { type: 'integer', description: 'Catalog signals found beyond the 5 kept.' },
     direction: choice([...DOMAIN_DIRECTIONS, NONE], '"none" if the domain has no in_window signal at FULL or PARTIAL.'),
-    key_signal: text('Empty string if the domain has no signal.'),
   }), 'One line for each of the five domains.'),
   reading: {
     description: 'Null when fewer than three domains have an in_window signal classified opening or closing (Step 9).',
@@ -250,12 +263,7 @@ const OUTPUT_SCHEMA = object({
       upr_sensitivity: text('The status if every UPR observation were weighted PARTIAL. One sentence.'),
       october_scope: choice(STATUSES, 'The card\'s comparison line: the status on the October 2026 scope.'),
       could_have_differed: text('Which referents fired, and whether the status could have come out otherwise. One sentence.'),
-      jurisdiction_eu: choice([...JURISDICTION_VALUES, NONE], '"none" if no scored hit bears on it.'),
-      jurisdiction_us_federal: choice([...JURISDICTION_VALUES, NONE]),
-      jurisdiction_us_states_courts: choice([...JURISDICTION_VALUES, NONE]),
-      jurisdiction_other_list_a: choice([...JURISDICTION_VALUES, NONE]),
-      jurisdiction_list_b: choice([...JURISDICTION_VALUES, NONE]),
-      jurisdiction_international: choice([...JURISDICTION_VALUES, NONE]),
+      jurisdictions: list(object({ line: choice(JURISDICTIONS), reading: choice(JURISDICTION_VALUES) }), 'Only the lines a scored hit bears on.'),
       embedding_clock_position: choice(CLOCK_POSITIONS),
       embedding_clock_rate: choice(RATES),
       embedding_clock_detail: text('One sentence.'),
@@ -276,14 +284,13 @@ const OUTPUT_SCHEMA = object({
     note: text('One sentence.'),
   }), 'One entry for each of FG-1 to FG-5.'),
   override_declared: { type: 'boolean', description: 'True if a synthesis-visibility declaration is made: required when F-1 fires and the status is Narrowing or worse.' },
-  override_net_picture: choice(NET_PICTURES, 'Net domain picture this cycle.'),
+  override_net_picture: text('Net domain picture this cycle: net-positive, mixed or net-negative. Empty string if none is declared.'),
   override_applied: text('The override applied. Empty string if none is declared.'),
   override_discounted: text('The opening-hit or gain discounted. Empty string if none is declared.'),
   override_why: text('Why the override holds. Empty string if none is declared.'),
   most_consequential_signal: text('Empty string if there is no signal.'),
   cross_domain_synthesis: text('70 words at most.'),
   reversibility: text('Irreversible losses and irreversible gains, both directions. One sentence.'),
-  anthropic_named: { type: 'boolean' },
 });
 
 // ── Reading the model's reply ────────────────────────────────────────────────
@@ -315,29 +322,32 @@ function readAssessment(wire) {
   const arr = (v, path) => (Array.isArray(v) ? v : (bad(path, 'not a list'), []));
   const root = obj(wire, 'reply');
 
-  const domains = Object.fromEntries(DOMAIN_IDS.map(id => [id, { signals: [], signals_dropped: 0, direction: null, key_signal: null }]));
+  const domains = Object.fromEntries(DOMAIN_IDS.map(id => [id, { signals: [], signals_dropped: 0, direction: null }]));
   arr(root.signals, 'signals').forEach((raw, i) => {
     const p = `signals[${i}]`;
     const s = obj(raw, p);
     const id = pick(s.domain, DOMAIN_IDS, `${p}.domain`);
+    const actedBy = pick(s.acted_by, ACTED_BY, `${p}.acted_by`) ?? '';
+    const [actor, group] = actedBy.split('_');
     const signal = {
       text: str(s.text, `${p}.text`),
       date: optStr(s.date, `${p}.date`),
       source: optStr(s.source, `${p}.source`),
       placement: pick(s.placement, PLACEMENTS, `${p}.placement`),
-      actor: pick(s.actor, ACTORS, `${p}.actor`),
-      group: optPick(s.group, GROUPS, `${p}.group`),
+      actor,
+      group: group === 'unknown' ? null : group,
       basis: pick(s.basis, BASES, `${p}.basis`),
       referent: optStr(s.referent, `${p}.referent`),
       direction: pick(s.direction, SIGNAL_DIRECTIONS, `${p}.direction`),
       weight: optPick(s.weight, WEIGHTS, `${p}.weight`),
-      verification: pick(s.verification, VERIFICATIONS, `${p}.verification`),
+      verification: bool(s.unconfirmed, `${p}.unconfirmed`) ? '?' : 'as_entered',
       lenses: arr(s.lenses, `${p}.lenses`).map((rawLens, j) => {
         const l = obj(rawLens, `${p}.lenses[${j}]`);
+        const lens = pick(l.lens, LENSES, `${p}.lenses[${j}].lens`);
         return {
-          lens: pick(l.lens, LENSES, `${p}.lenses[${j}].lens`),
+          lens,
           move: pick(l.move, MOVES, `${p}.lenses[${j}].move`),
-          reversal_condition: str(l.reversal_condition, `${p}.lenses[${j}].reversal_condition`),
+          reversal_condition: REVERSALS[lens],
           searched: 'not searched',   // always, in this app: no search is run
         };
       }),
@@ -352,7 +362,6 @@ function readAssessment(wire) {
     if (!id) return;
     domains[id].signals_dropped = int(d.signals_dropped, `${p}.signals_dropped`);
     domains[id].direction = optPick(d.direction, DOMAIN_DIRECTIONS, `${p}.direction`);
-    domains[id].key_signal = optStr(d.key_signal, `${p}.key_signal`);
   });
 
   const r = root.reading === null || root.reading === undefined ? null : obj(root.reading, 'reading');
@@ -380,7 +389,14 @@ function readAssessment(wire) {
       upr_sensitivity: optStr(r.upr_sensitivity, 'reading.upr_sensitivity'),
       october_scope: pick(r.october_scope, STATUSES, 'reading.october_scope'),
       could_have_differed: optStr(r.could_have_differed, 'reading.could_have_differed'),
-      jurisdictions: Object.fromEntries(JURISDICTIONS.map(k => [k, optPick(r[`jurisdiction_${k}`], JURISDICTION_VALUES, `reading.jurisdiction_${k}`)])),
+      // The reply lists only the lines a scored hit bears on; the rest read as null.
+      jurisdictions: arr(r.jurisdictions, 'reading.jurisdictions').reduce((lines, raw, i) => {
+        const j = obj(raw, `reading.jurisdictions[${i}]`);
+        const line = pick(j.line, JURISDICTIONS, `reading.jurisdictions[${i}].line`);
+        const value = pick(j.reading, JURISDICTION_VALUES, `reading.jurisdictions[${i}].reading`);
+        if (line) lines[line] = value;
+        return lines;
+      }, Object.fromEntries(JURISDICTIONS.map(k => [k, null]))),
       embedding_clock: readClock('embedding_clock'),
       erosion_clock: readClock('erosion_clock'),
       clock_interaction: pick(r.clock_interaction, INTERACTIONS, 'reading.clock_interaction'),
@@ -415,7 +431,7 @@ function readAssessment(wire) {
     most_consequential_signal: optStr(root.most_consequential_signal, 'most_consequential_signal'),
     cross_domain_synthesis: str(root.cross_domain_synthesis, 'cross_domain_synthesis'),
     reversibility: str(root.reversibility, 'reversibility'),
-    anthropic_named: bool(root.anthropic_named, 'anthropic_named'),
+    anthropic_named: false,   // set from the visitor's own text in callAnthropic()
   };
   return problems.length ? { problem: problems[0] } : { assessment };
 }
@@ -539,7 +555,6 @@ function applyRules(input, now = new Date()) {
       if (domainStates[id] === 'scored') adjustments.push(`Domain ${n}: direction removed; no in-window signal at FULL or PARTIAL.`);
       d.direction = null;
     }
-    if (d.signals.length === 0) d.key_signal = null;
     if (inWindow.some(s => s.direction === 'opening' || s.direction === 'closing')) domainsCounted += 1;
     const openings = counting.filter(s => s.direction === 'opening');
     if (openings.length) domainsWithSurvivingOpeningHits += 1;
@@ -705,6 +720,7 @@ async function callAnthropic(apiKey, signals) {
     if (result.wire) {
       const read = readAssessment(result.wire);
       const ruled = read.problem ? read : applyRules(read.assessment);
+      if (!ruled.problem) ruled.assessment.anthropic_named = namesAnthropic(signals);
       if (!ruled.problem) return { status: 200, body: { assessment: ruled.assessment, meta: ruled.meta } };
       reason = ruled.problem;
     } else {

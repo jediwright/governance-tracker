@@ -17,16 +17,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // ── Canned replies, in the format the model is asked for ─────────────────────
 const sig = (o = {}) => ({
-  text: 'A thing happened', date: '2027-02-03', source: '', placement: 'in_window', actor: 'government', group: 'A', basis: 'referent',
-  referent: 'O1.1', direction: 'opening', weight: 'FULL', verification: 'as_entered', lenses: [], note: '', ...o,
+  text: 'A thing happened', date: '2027-02-03', source: '', placement: 'in_window', acted_by: 'government_A', basis: 'referent',
+  referent: 'O1.1', direction: 'opening', weight: 'FULL', unconfirmed: false, lenses: [], note: '', ...o,
 });
-const dom = (signals = [], direction = 'none') => ({ signals, signals_dropped: 0, direction, key_signal: signals.length ? 'k' : '' });
+const dom = (signals = [], direction = 'none') => ({ signals, signals_dropped: 0, direction });
 // Tests describe a reply domain by domain; wire() lays it out in the flat format
 // the model is asked for.
 const reading = (o = {}) => ({
   window_status: 'Holding', closed_scope: '', margin_size: 'thin', margin_nearest: 'Narrowing', confidence: 'low',
   rationale: 'r', what_would_change: [{ condition: 'c', result: 'Opening' }], upr_sensitivity: 'u', could_have_differed: 'd',
-  jurisdiction_eu: 'advancing', jurisdiction_us_federal: 'none', jurisdiction_us_states_courts: 'holding', jurisdiction_other_list_a: 'none', jurisdiction_list_b: 'none', jurisdiction_international: 'none', october_scope: 'Holding',
+  jurisdictions: [{ line: 'eu', reading: 'advancing' }, { line: 'us_states_courts', reading: 'holding' }], october_scope: 'Holding',
   embedding_clock_position: 'mid', embedding_clock_rate: 'steady', embedding_clock_detail: 'x',
   erosion_clock_position: 'mid', erosion_clock_rate: 'steady', erosion_clock_detail: 'x',
   clock_interaction: 'independent', gap_direction: 'stable', gap_detail: 'x', ...o,
@@ -36,12 +36,12 @@ const wire = (domains = {}, rd = reading(), o = {}) => {
   const all = { regulatory: dom(), technical: dom(), capability: dom(), democratic: dom(), industry: dom(), ...domains };
   return {
     signals: IDS.flatMap(id => all[id].signals.map(s => ({ domain: id, ...s }))),
-    domains: IDS.map(id => ({ domain: id, signals_dropped: all[id].signals_dropped, direction: all[id].direction, key_signal: all[id].key_signal })),
+    domains: IDS.map(id => ({ domain: id, signals_dropped: all[id].signals_dropped, direction: all[id].direction })),
     reading: rd,
     movement: rd ? 'no_change' : 'not_enough_signals', what_changed: 'a', what_held: 'b',
     fudge_guards: ['FG-1', 'FG-2', 'FG-3', 'FG-4', 'FG-5'].map(g => ({ guard: g, result: 'satisfied', note: 'n' })),
     override_declared: false, override_net_picture: 'mixed', override_applied: '', override_discounted: '', override_why: '',
-    most_consequential_signal: 'm', cross_domain_synthesis: 'c', reversibility: 'r', anthropic_named: false, ...o,
+    most_consequential_signal: 'm', cross_domain_synthesis: 'c', reversibility: 'r', ...o,
   };
 };
 const run = w => {
@@ -132,6 +132,19 @@ test('the reply format stays inside the documented structured-output limits', ()
   for (const k of ['minLength', 'maxLength', 'minimum', 'maximum', 'maxItems', 'minItems', 'pattern']) {
     assert.ok(!json.includes(`"${k}"`), `${k} is not supported`);
   }
+  // The API refuses a format whose compiled grammar is too large, without saying
+  // how large is too large. These totals are those of the format it accepted from
+  // October 2026 to January 2027. Staying at or under all of them is the best check
+  // available without calling the API; the log line "format":"structured" confirms it.
+  const size = { fields: 0, choices: 0 };
+  (function count(node) {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'object') size.fields += Object.keys(node.properties).length;
+    if (Array.isArray(node.enum)) size.choices += node.enum.length;
+    Object.values(node).forEach(count);
+  })(core.OUTPUT_SCHEMA);
+  assert.ok(size.fields <= 62, `${size.fields} fields`);
+  assert.ok(size.choices <= 109, `${size.choices} choices`);
   (function walk(node, path) {
     if (Array.isArray(node)) return node.forEach((x, i) => walk(x, `${path}[${i}]`));
     if (node && typeof node === 'object') {
@@ -149,7 +162,7 @@ test('a full reply is read into the app\'s shape', () => {
   const r = run(wire(three()));
   assert.equal(r.assessment.window_status, 'Holding');
   assert.equal(r.assessment.closed_scope, null);
-  assert.equal(r.assessment.jurisdictions.us_federal, null);
+  assert.deepEqual(r.assessment.jurisdictions, { eu: 'advancing', us_federal: null, us_states_courts: 'holding', other_list_a: null, list_b: null, international: null });
   assert.deepEqual(r.assessment.what_would_change, [{ if: 'c', then: 'Opening' }]);
   assert.equal(r.meta.status_withheld, null);
   assert.equal(r.meta.card_id, 'card-2027Q1-JanMar-v2.2.1');
@@ -229,7 +242,7 @@ test('stated dates: only an unambiguous year and month are acted on', () => {
 
 test('weight caps from the card', () => {
   const r = run(wire({
-    regulatory: dom([sig({ verification: '?' })], 'opening'),
+    regulatory: dom([sig({ unconfirmed: true })], 'opening'),
     technical: dom([sig({ basis: 'upr', referent: '' })], 'opening'),
     capability: dom([sig({ basis: 'catalog', referent: 'O9.9' })], 'opening'),
   }));
@@ -255,10 +268,10 @@ test('the limit of five is on catalog signals only', () => {
 
 test('country groups: List B is capped, Group C is listed and not scored', () => {
   const r = run(wire({
-    regulatory: dom([sig({ group: 'B' }), sig({ group: 'C', text: 'A law' })], 'opening'),
-    technical: dom([sig({ group: 'C', referent: 'O2.4(a)' })], 'opening'),
-    industry: dom([sig({ group: 'C', referent: 'O5.4', direction: 'closing' }), sig({ group: 'C', referent: 'O5.4' })], 'closing'),
-    capability: dom([sig({ group: 'C', actor: 'other', referent: 'O3.1' })], 'opening'),
+    regulatory: dom([sig({ acted_by: 'government_B' }), sig({ acted_by: 'government_C', text: 'A law' })], 'opening'),
+    technical: dom([sig({ acted_by: 'government_C', referent: 'O2.4(a)' })], 'opening'),
+    industry: dom([sig({ acted_by: 'government_C', referent: 'O5.4', direction: 'closing' }), sig({ acted_by: 'government_C', referent: 'O5.4' })], 'closing'),
+    capability: dom([sig({ acted_by: 'other_C', referent: 'O3.1' })], 'opening'),
   }));
   const at = (id, i) => r.assessment.domains[id].signals[i];
   assert.equal(at('regulatory', 0).weight, 'PARTIAL');
@@ -284,7 +297,7 @@ test('weight ceilings on single referents', () => {
 });
 
 test('F-1 needs a List A hit', () => {
-  const b = () => dom([sig({ group: 'B', weight: 'PARTIAL' })], 'opening');
+  const b = () => dom([sig({ acted_by: 'government_B', weight: 'PARTIAL' })], 'opening');
   const closing = dom([sig({ direction: 'closing' })], 'closing');
   const r = run(wire({ regulatory: b(), technical: b(), capability: closing }, reading({ window_status: 'Narrowing' })));
   assert.deepEqual(r.assessment.f1, { domains_with_surviving_opening_hits: 2, list_a_hit: false, fires: false });
@@ -309,8 +322,11 @@ test('replies the server cannot repair are rejected', () => {
 });
 
 test('every reversal condition reads "not searched"', () => {
-  const r = run(wire({ ...three(), regulatory: dom([sig({ weight: 'PARTIAL', lenses: [{ lens: 'deferred', move: 'down', reversal_condition: 'x' }] })], 'opening') }));
-  assert.equal(r.assessment.domains.regulatory.signals[0].lenses[0].searched, 'not searched');
+  const r = run(wire({ ...three(), regulatory: dom([sig({ weight: 'PARTIAL', lenses: [{ lens: 'deferred', move: 'down' }] })], 'opening') }));
+  const lens = r.assessment.domains.regulatory.signals[0].lenses[0];
+  assert.equal(lens.searched, 'not searched');
+  assert.equal(lens.reversal_condition, 'reverses when the future step occurs');
+  assert.ok(SYSTEM_PROMPT.includes(lens.reversal_condition), 'the wording is the card\'s');
 });
 
 // ── The endpoint, with the model call replaced ───────────────────────────────
@@ -357,6 +373,13 @@ test('the request sets the model, the prompt and the reply format on the server'
   assert.equal(r.sent.tool_choice, undefined);
   assert.equal(r.sent.tools, undefined);
   assert.deepEqual(Object.keys(r.body), ['assessment', 'meta']);
+});
+
+test('the Anthropic notice is set from the visitor\'s own text', async () => {
+  const named = await post([good()], { signals: { regulatory: { signal: 'The FTC filed a complaint against Anthropic.' } } });
+  assert.equal(named.body.assessment.anthropic_named, true);
+  const plain = await post([good()]);
+  assert.equal(plain.body.assessment.anthropic_named, false);
 });
 
 test('an unusable reply is retried once', async () => {

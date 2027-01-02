@@ -30,7 +30,6 @@ export interface DomainResult {
   signals: ScoredSignal[];
   signals_dropped: number;
   direction: DomainDirection | null;
-  key_signal: string | null;
 }
 
 export interface Clock {
